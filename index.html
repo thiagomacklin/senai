@@ -77,6 +77,38 @@
             .a4-page { box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
         }
 
+        /* Experiência simplificada para acesso individual do professor */
+        body.teacher-mode { background: #f8fafc; }
+        .teacher-mode #nav-btn-proposta,
+        .teacher-mode #nav-btn-compras,
+        .teacher-mode #barra-coordenacao { display: none !important; }
+        .teacher-mode #cabecalho-app > div > div { padding-top: .55rem; padding-bottom: .55rem; }
+        .teacher-mode #modulo-proposta { grid-template-columns: minmax(0, 1fr) !important; }
+        .teacher-mode #p-painel-form { grid-column: 1 / -1 !important; }
+        .teacher-mode #proposal-id-badge,
+        .teacher-mode button[onclick="novaProposta()"],
+        .teacher-mode button[onclick="abrirModalGerenciador()"],
+        .teacher-mode #btn-gerar-link { display: none !important; }
+        .teacher-mode #p-painel-form > div { padding: 1rem; }
+        .teacher-mode #p-painel-form .teacher-intro { display: block; }
+        .teacher-mode #p-painel-form .teacher-actionbar { justify-content: flex-end; }
+        .teacher-mode #p-painel-form .teacher-actionbar button[onclick="salvarPropostaAtual()"] { padding: .65rem 1rem; font-size: .8rem; }
+        .teacher-mode #painel-assinatura-professor { margin-top: 1.25rem; }
+        .teacher-mode #p-painel-preview { grid-column: 1 / -1 !important; }
+        @media (max-width: 1023px) {
+            .teacher-mode #p-painel-preview { display: none; }
+            .teacher-mode #p-painel-preview:not(.hidden) { display: flex !important; }
+            .teacher-mode #p-painel-form { display: block; }
+            .teacher-mode #p-painel-form > div { border-radius: 1rem; }
+            .teacher-mode #form-proposta { gap: 1rem; }
+            .teacher-mode #form-proposta input,
+            .teacher-mode #form-proposta textarea,
+            .teacher-mode #form-proposta select { min-height: 44px; }
+            .teacher-mode #painel-assinatura-professor { padding: 1rem; }
+            .teacher-mode #painel-assinatura-professor button,
+            .teacher-mode #painel-assinatura-professor a { min-height: 48px; }
+        }
+
         /* Regras de Impressão Nativas */
         @media print {
             body {
@@ -199,7 +231,7 @@
                 <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200">
                     
                     <!-- Barra Ações do Form -->
-                    <div class="flex flex-wrap justify-between items-center border-b pb-3 mb-4 gap-2">
+                    <div class="teacher-actionbar flex flex-wrap justify-between items-center border-b pb-3 mb-4 gap-2">
                         <div class="flex items-center gap-2">
                             <h2 class="text-base font-bold text-senai-blue flex items-center gap-2">
                                 <i class="fa-solid fa-user-pen"></i> Dados da Proposta
@@ -225,32 +257,13 @@
                         </div>
                     </div>
 
-                    <!-- Fluxo obrigatório de assinatura digital para o professor -->
-                    <div id="painel-assinatura-professor" class="hidden mb-4 rounded-xl border border-blue-200 bg-blue-50 p-4 space-y-3 no-print">
-                        <div>
-                            <h3 class="text-sm font-bold text-senai-blue flex items-center gap-2">
-                                <i class="fa-solid fa-file-signature"></i> Finalização e assinatura digital
-                            </h3>
-                            <p class="mt-1 text-xs text-gray-700">Finalize o preenchimento e baixe o PDF. Você poderá assiná-lo pelo GOV.BR ou por outro aplicativo, inclusive no celular, e retornar a este link para enviar o documento assinado.</p>
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            <button id="btn-gerar-pdf-assinatura" type="button" onclick="gerarPDFParaAssinatura()" class="bg-blue-700 hover:bg-blue-800 text-white px-3 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-2">
-                                <i class="fa-solid fa-file-pdf"></i> Finalizar preenchimento e baixar PDF
-                            </button>
-                            <a href="https://www.gov.br/governodigital/pt-br/identidade/assinatura-eletronica" target="_blank" rel="noopener noreferrer" class="bg-white border border-blue-300 hover:bg-blue-100 text-blue-800 px-3 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-2">
-                                <i class="fa-solid fa-arrow-up-right-from-square"></i> Abrir assinatura GOV.BR
-                            </a>
-                        </div>
-                        <div class="rounded-lg border border-dashed border-blue-300 bg-white p-3 space-y-2">
-                            <label for="arquivo-pdf-assinado" class="block text-xs font-bold text-gray-800"> Anexar o PDF assinado digitalmente</label>
-                            <input id="arquivo-pdf-assinado" type="file" accept=".pdf,application/pdf" onchange="validarArquivoPdfAssinado(this)" class="block w-full text-xs text-gray-700 file:mr-3 file:rounded-md file:border-0 file:bg-blue-100 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-blue-800 hover:file:bg-blue-200">
-                            <p id="status-pdf-assinado" class="text-[11px] text-gray-500">Depois de assinar o PDF, selecione o arquivo aqui. Você pode retornar mais tarde ou usar outro dispositivo. Limite: 10 MB.</p>
-                        </div>
-                        <button id="btn-enviar-coordenacao" type="button" onclick="enviarParaCoordenacao()" disabled class="w-full disabled:opacity-40 disabled:cursor-not-allowed bg-green-600 hover:bg-green-700 text-white px-3 py-2.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-2">
-                            <i class="fa-solid fa-paper-plane"></i> Enviar PDF assinado à coordenação
-                        </button>
-                        <div id="estado-proposta-enviada" class="hidden rounded-lg bg-green-100 border border-green-200 p-3 text-xs font-semibold text-green-800">
-                            <i class="fa-solid fa-circle-check mr-1"></i> Proposta e PDF assinado enviados à coordenação.
+                    <div class="teacher-intro hidden mb-4 rounded-xl border border-blue-100 bg-blue-50 p-4">
+                        <h2 class="text-base font-bold text-senai-blue">Olá! Vamos finalizar sua proposta.</h2>
+                        <p class="mt-1 text-sm text-gray-600">Confira os dados, complete o que estiver pendente e revise o documento antes de gerar o PDF.</p>
+                        <div class="mt-3 grid grid-cols-3 gap-2 text-center text-[11px] font-semibold text-senai-blue">
+                            <div class="rounded-lg bg-white p-2"><span class="block text-base">1</span>Preencher</div>
+                            <div class="rounded-lg bg-white p-2"><span class="block text-base">2</span>Revisar</div>
+                            <div class="rounded-lg bg-white p-2"><span class="block text-base">3</span>Assinar e enviar</div>
                         </div>
                     </div>
 
@@ -270,7 +283,7 @@
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                     <label class="block font-semibold text-gray-700 mb-1">CNPJ do Instrutor</label>
-                                    <input type="text" id="input-cnpj" placeholder="00.000.000/0000-00" maxlength="18" inputmode="numeric" autocomplete="off" aria-describedby="cnpj-feedback" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-senai-blue outline-none transition font-mono" oninput="formatarCampoCNPJ(this); atualizarPreviewProposta();" onblur="validarCNPJ(true)">
+                                    <input type="text" id="input-cnpj" placeholder="00.000.000/0000-00" maxlength="18" inputmode="text" autocapitalize="characters" autocomplete="off" aria-describedby="cnpj-feedback" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-senai-blue outline-none transition font-mono" oninput="formatarCampoCNPJ(this); atualizarPreviewProposta();" onblur="validarCNPJ(true)">
                                     <p id="cnpj-feedback" class="mt-1 text-[11px] text-gray-500">Informe um CNPJ válido, com 14 dígitos.</p>
                                 </div>
                                 <div>
@@ -350,6 +363,38 @@
                         </div>
 
                     </form>
+
+                    <!-- Fluxo obrigatório de assinatura digital para o professor -->
+                    <div id="painel-assinatura-professor" class="hidden mt-5 rounded-xl border border-blue-200 bg-blue-50 p-4 space-y-3 no-print">
+                        <div>
+                            <h3 class="text-sm font-bold text-senai-blue flex items-center gap-2">
+                                <i class="fa-solid fa-file-signature"></i> Finalização e assinatura digital
+                            </h3>
+                            <p class="mt-1 text-xs text-gray-700">Finalize o preenchimento e baixe o PDF. Você poderá assiná-lo pelo GOV.BR ou por outro aplicativo, inclusive no celular, e retornar a este link para enviar o documento assinado.</p>
+                        </div>
+                        <button type="button" onclick="mostrarSubAba('proposta', 'preview')" class="w-full bg-white border border-blue-300 text-blue-800 px-3 py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-eye"></i> Revisar proposta completa
+                        </button>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <button id="btn-gerar-pdf-assinatura" type="button" onclick="gerarPDFParaAssinatura()" class="bg-blue-700 hover:bg-blue-800 text-white px-3 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-file-pdf"></i> Finalizar preenchimento e baixar PDF
+                            </button>
+                            <a href="https://www.gov.br/governodigital/pt-br/identidade/assinatura-eletronica" target="_blank" rel="noopener noreferrer" class="bg-white border border-blue-300 hover:bg-blue-100 text-blue-800 px-3 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-arrow-up-right-from-square"></i> Abrir assinatura GOV.BR
+                            </a>
+                        </div>
+                        <div class="rounded-lg border border-dashed border-blue-300 bg-white p-3 space-y-2">
+                            <label for="arquivo-pdf-assinado" class="block text-xs font-bold text-gray-800"> Anexar o PDF assinado digitalmente</label>
+                            <input id="arquivo-pdf-assinado" type="file" accept=".pdf,application/pdf" onchange="validarArquivoPdfAssinado(this)" class="block w-full text-xs text-gray-700 file:mr-3 file:rounded-md file:border-0 file:bg-blue-100 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-blue-800 hover:file:bg-blue-200">
+                            <p id="status-pdf-assinado" class="text-[11px] text-gray-500">Depois de assinar o PDF, selecione o arquivo aqui. Você pode retornar mais tarde ou usar outro dispositivo. Limite: 10 MB.</p>
+                        </div>
+                        <button id="btn-enviar-coordenacao" type="button" onclick="enviarParaCoordenacao()" disabled class="w-full disabled:opacity-40 disabled:cursor-not-allowed bg-green-600 hover:bg-green-700 text-white px-3 py-2.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-paper-plane"></i> Enviar PDF assinado à coordenação
+                        </button>
+                        <div id="estado-proposta-enviada" class="hidden rounded-lg bg-green-100 border border-green-200 p-3 text-xs font-semibold text-green-800">
+                            <i class="fa-solid fa-circle-check mr-1"></i> Proposta e PDF assinado enviados à coordenação.
+                        </div>
+                    </div>
                 </div>
             </section>
 
@@ -1657,6 +1702,10 @@
         pdfGeradoSnapshot = data.signature_snapshot ? serializarSnapshot(data.signature_snapshot) : null;
         arquivoPdfAssinadoSelecionado = null;
         ocultarTelaAcesso();
+        document.body.classList.add('teacher-mode');
+        document.getElementById('modulo-compras').classList.remove('active');
+        document.getElementById('modulo-proposta').classList.add('active');
+        mostrarSubAba('proposta', 'form');
         document.getElementById('btn-gerar-link').classList.add('hidden');
         document.getElementById('painel-assinatura-professor').classList.remove('hidden');
         document.getElementById('nav-btn-compras').classList.add('hidden');
@@ -1682,7 +1731,11 @@
         carregarCamposProposta(); atualizarPreviewProposta();
         document.querySelector('button[onclick="novaProposta()"]')?.classList.add('hidden');
         document.querySelector('button[onclick="abrirModalGerenciador()"]')?.classList.add('hidden');
-        document.querySelector('button[onclick="salvarPropostaAtual()"]')?.setAttribute('title','Salvar rascunho no servidor');
+        const btnSalvarProfessor = document.querySelector('button[onclick="salvarPropostaAtual()"]');
+        if (btnSalvarProfessor) {
+            btnSalvarProfessor.setAttribute('title', 'Salvar rascunho para continuar depois');
+            document.getElementById('texto-btn-salvar').textContent = 'Salvar rascunho';
+        }
         document.querySelectorAll('#form-proposta input, #form-proposta textarea').forEach(el => el.disabled = data.status === 'submitted');
         document.querySelector('#container-componentes')?.querySelectorAll('button').forEach(el => el.disabled = data.status === 'submitted');
         const add = document.querySelector('button[onclick="adicionarComponenteProposta()"]'); if (add) add.disabled = data.status === 'submitted';
