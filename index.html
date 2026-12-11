@@ -1806,42 +1806,85 @@
         if (modoAcesso !== 'professor' || propostaStatus === 'submitted') return;
         if (!validarCNPJ(true)) return;
         if (!await salvarPropostaProfessor(false, true)) return;
+
         const payloadSnapshot = payloadSemIdParaSnapshot();
         if (!await salvarPropostaProfessor(false, true, null, true)) return;
         const snapshot = serializarSnapshot(payloadSnapshot);
+
         const elemento = document.getElementById('p-a4-document');
+        const painelPreview = document.getElementById('p-painel-preview');
+        const scaleEl = document.getElementById('p-a4-scale');
+        const wrapper = document.getElementById('p-a4-wrapper');
+        if (!elemento || !painelPreview || !scaleEl || !wrapper) {
+            exibirNotificacao('Não foi possível localizar o documento para gerar o PDF.');
+            return;
+        }
+
         const opt = {
             margin: 0,
             filename: `Proposta_SENAI_${(propostaAtual.instrutor || 'Instrutor').replace(/[^a-z0-9_-]+/gi, '_')}.pdf`,
             image: { type: 'jpeg', quality: 0.98 },
-            html2canvas: { scale: 2, useCORS: true, logging: false },
+            html2canvas: {
+                scale: 2,
+                useCORS: true,
+                logging: false,
+                backgroundColor: '#ffffff',
+                scrollX: 0,
+                scrollY: 0,
+                windowWidth: Math.max(document.documentElement.clientWidth, 794)
+            },
             jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
         };
-        const scaleEl = document.getElementById('p-a4-scale');
-        const wrapper = document.getElementById('p-a4-wrapper');
-        scaleEl.style.transform = 'none';
-        wrapper.style.height = 'auto';
+
         try {
+            exibirNotificacao('Preparando o documento para gerar o PDF...');
+
+            // No celular, a prévia fica oculta durante o preenchimento.
+            // html2canvas não captura conteúdo dentro de elementos display:none.
+            atualizarPreviewProposta();
+            mostrarSubAba('proposta', 'preview');
+            painelPreview.classList.remove('hidden');
+            painelPreview.style.display = 'flex';
+            scaleEl.style.transform = 'none';
+            scaleEl.style.width = '210mm';
+            wrapper.style.width = '210mm';
+            wrapper.style.height = 'auto';
+            elemento.style.width = '210mm';
+            elemento.style.minHeight = '297mm';
+
+            if (document.fonts && document.fonts.ready) {
+                await Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 2000))]);
+            }
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+            const rect = elemento.getBoundingClientRect();
+            if (!rect.width || !rect.height) {
+                throw new Error('A prévia da proposta não ficou visível para captura.');
+            }
+
             exibirNotificacao('Finalizando preenchimento e gerando PDF...');
             const blob = await html2pdf().set(opt).from(elemento).outputPdf('blob');
-            if (!(blob instanceof Blob) || blob.size === 0) throw new Error('O PDF gerado está vazio.');
+            if (!(blob instanceof Blob) || blob.size < 1000) throw new Error('O PDF gerado está vazio ou incompleto.');
+
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;
             link.download = opt.filename;
+            link.style.display = 'none';
             document.body.appendChild(link);
             link.click();
             link.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 30000);
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+
             pdfGeradoSnapshot = snapshot;
             arquivoPdfAssinadoSelecionado = null;
             document.getElementById('arquivo-pdf-assinado').value = '';
             document.getElementById('btn-enviar-coordenacao').disabled = true;
-            document.getElementById('status-pdf-assinado').textContent = 'Preenchimento finalizado e PDF baixado. Assine quando puder, inclusive pelo celular, e retorne a este link para anexar o arquivo.';
+            document.getElementById('status-pdf-assinado').textContent = 'Preenchimento finalizado e PDF baixado. Assine quando puder, inclusive pelo celular, e retorne a este link para anexar o documento.';
             exibirNotificacao('PDF gerado e preenchimento finalizado. Você pode sair e retornar depois.');
         } catch (err) {
-            console.error(err);
-            exibirNotificacao('Não foi possível gerar o PDF para assinatura. Tente novamente.');
+            console.error('Erro ao gerar PDF da proposta:', err);
+            exibirNotificacao('Não foi possível gerar o PDF. Abra a prévia e tente novamente.');
         } finally {
             ajustarEscalaA4All();
         }
