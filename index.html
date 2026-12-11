@@ -270,7 +270,8 @@
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                     <label class="block font-semibold text-gray-700 mb-1">CNPJ do Instrutor</label>
-                                    <input type="text" id="input-cnpj" placeholder="00.000.000/0000-00" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-senai-blue outline-none transition font-mono" oninput="atualizarPreviewProposta()">
+                                    <input type="text" id="input-cnpj" placeholder="00.000.000/0000-00" maxlength="18" inputmode="numeric" autocomplete="off" aria-describedby="cnpj-feedback" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-senai-blue outline-none transition font-mono" oninput="formatarCampoCNPJ(this); atualizarPreviewProposta();" onblur="validarCNPJ(true)">
+                                    <p id="cnpj-feedback" class="mt-1 text-[11px] text-gray-500">Informe um CNPJ válido, com 14 dígitos.</p>
                                 </div>
                                 <div>
                                     <label class="block font-semibold text-gray-700 mb-1">Nome do Instrutor</label>
@@ -848,7 +849,7 @@
             document.getElementById('input-data').value = propostaAtual.data || '';
             document.getElementById('input-instrutor').value = propostaAtual.instrutor || '';
             document.getElementById('input-razao').value = propostaAtual.razaoSocial || '';
-            document.getElementById('input-cnpj').value = propostaAtual.cnpj || '';
+            document.getElementById('input-cnpj').value = formatarCNPJ(propostaAtual.cnpj || '');
             document.getElementById('input-unidade').value = propostaAtual.unidade || '';
             document.getElementById('input-curso').value = propostaAtual.curso || '';
             document.getElementById('input-apresentacao').value = propostaAtual.apresentacao || '';
@@ -936,6 +937,71 @@
             document.getElementById('resumo-total-prop').innerText = total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
             return { dias, horasDia, horasTotais, valorHora, total };
+        }
+
+        function limparCNPJ(valor) {
+            return String(valor || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+        }
+
+        function formatarCNPJ(valor) {
+            const bruto = limparCNPJ(valor);
+            const base = bruto.slice(0, 12).replace(/[^A-Z0-9]/g, '');
+            const verificadores = bruto.slice(12, 14).replace(/[^0-9]/g, '');
+            const cnpj = (base + verificadores).slice(0, 14);
+            return cnpj
+                .replace(/^(\w{2})(\w)/, '$1.$2')
+                .replace(/^(\w{2})\.(\w{3})(\w)/, '$1.$2.$3')
+                .replace(/\.(\w{3})(\w)/, '.$1/$2')
+                .replace(/(\w{4})(\w)/, '$1-$2');
+        }
+
+        function formatarCampoCNPJ(campo) {
+            const posicaoAnterior = campo.selectionStart;
+            const antes = campo.value;
+            campo.value = formatarCNPJ(antes);
+            const diferenca = campo.value.length - antes.length;
+            try { campo.setSelectionRange(Math.max(0, posicaoAnterior + diferenca), Math.max(0, posicaoAnterior + diferenca)); } catch (_) {}
+            campo.classList.remove('border-red-500', 'ring-2', 'ring-red-200');
+            const feedback = document.getElementById('cnpj-feedback');
+            if (feedback) {
+                feedback.textContent = 'Informe um CNPJ válido. As 12 primeiras posições aceitam letras e números.';
+                feedback.className = 'mt-1 text-[11px] text-gray-500';
+            }
+        }
+
+        function cnpjEhValido(valor) {
+            const cnpj = limparCNPJ(valor);
+            if (!/^[A-Z0-9]{12}[0-9]{2}$/.test(cnpj)) return false;
+            if (/^(\d)\1{13}$/.test(cnpj)) return false;
+            const valorParaDV = caractere => caractere.charCodeAt(0) - 48;
+            const calcularDigito = (base, pesos) => {
+                const soma = base.split('').reduce((total, caractere, indice) => total + valorParaDV(caractere) * pesos[indice], 0);
+                const resto = soma % 11;
+                return resto < 2 ? 0 : 11 - resto;
+            };
+            const primeiro = calcularDigito(cnpj.slice(0, 12), [5,4,3,2,9,8,7,6,5,4,3,2]);
+            const segundo = calcularDigito(cnpj.slice(0, 12) + primeiro, [6,5,4,3,2,9,8,7,6,5,4,3,2]);
+            return Number(cnpj[12]) === primeiro && Number(cnpj[13]) === segundo;
+        }
+
+        function validarCNPJ(exibirMensagem = false) {
+            const campo = document.getElementById('input-cnpj');
+            if (!campo) return true;
+            const valor = campo.value.trim();
+            const valido = cnpjEhValido(valor);
+            const feedback = document.getElementById('cnpj-feedback');
+            campo.classList.toggle('border-red-500', !valido);
+            campo.classList.toggle('ring-2', !valido);
+            campo.classList.toggle('ring-red-200', !valido);
+            if (feedback) {
+                feedback.textContent = valido ? 'CNPJ válido.' : (limparCNPJ(valor).length === 0 ? 'O CNPJ é obrigatório.' : 'CNPJ inválido. Confira letras, números e dígitos verificadores.');
+                feedback.className = 'mt-1 text-[11px] ' + (valido ? 'text-green-700' : 'text-red-600');
+            }
+            if (!valido && exibirMensagem) {
+                campo.focus();
+                exibirNotificacao(limparCNPJ(valor).length === 0 ? 'Informe o CNPJ do instrutor.' : 'CNPJ inválido. Verifique os caracteres e dígitos verificadores.');
+            }
+            return valido;
         }
 
         function atualizarPreviewProposta() {
@@ -1437,6 +1503,7 @@
         return payload;
     }
     async function salvarPropostaAtual(silencioso=false) {
+        if (!validarCNPJ(true)) return false;
         if (modoAcesso === 'professor') return salvarPropostaProfessor(false);
         if (modoAcesso !== 'coordenacao') return;
         const payload = payloadProposta();
@@ -1624,6 +1691,7 @@
 
     async function salvarPropostaProfessor(enviar=false, silencioso=false, caminhoPdf=null, finalizar=false) {
         if (modoAcesso !== 'professor' || propostaStatus === 'submitted') return false;
+        if (!validarCNPJ(true)) return false;
         if (enviar && !caminhoPdf) {
             exibirNotificacao('Anexe o PDF assinado digitalmente antes de enviar.');
             return false;
@@ -1658,6 +1726,7 @@
 
     async function gerarPDFParaAssinatura() {
         if (modoAcesso !== 'professor' || propostaStatus === 'submitted') return;
+        if (!validarCNPJ(true)) return;
         if (!await salvarPropostaProfessor(false, true)) return;
         const payloadSnapshot = payloadSemIdParaSnapshot();
         if (!await salvarPropostaProfessor(false, true, null, true)) return;
@@ -1735,6 +1804,7 @@
 
     async function enviarParaCoordenacao() {
         if (modoAcesso !== 'professor' || propostaStatus === 'submitted') return;
+        if (!validarCNPJ(true)) return;
         if (!arquivoPdfAssinadoSelecionado) return exibirNotificacao('Selecione o PDF assinado antes de enviar.');
         if (!pdfGeradoSnapshot || serializarSnapshot(payloadSemIdParaSnapshot()) !== pdfGeradoSnapshot) {
             arquivoPdfAssinadoSelecionado = null;
